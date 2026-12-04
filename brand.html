@@ -99,8 +99,8 @@
     </div>
     <div class="card">
       <h2>還沒有邀請碼？</h2>
-      <p class="hint">若貴品牌尚未簽約，或想了解如何申請，請點擊下方按鈕或留言給客服詢問更多。</p>
-      <a class="btn block" id="csLink1" href="#">了解申請方式</a>
+      <p class="hint">若貴品牌尚未簽約，或想了解如何申請，請留言給客服，我們會轉交業務與您聯絡。</p>
+      <a class="btn block" id="csLink1" href="#">留言給客服，了解申請方式</a>
     </div>
   </div>
 
@@ -240,13 +240,16 @@
       img.src = url;
     });
   }
+  var UPLOAD_MAX_EDGE = 1280;          // 上傳前先把照片縮到最長邊 1280px（商品頁使用綽綽有餘，也讓上傳快很多）
+  var UPLOAD_TARGET_BYTES = 350 * 1024; // 壓到約 350KB 以內
+  var UPLOAD_TIMEOUT_MS = 60000;
   function compress(file) {
     return loadImage(file).then(function (img) {
-      var w = img.naturalWidth, h = img.naturalHeight, scale = Math.min(1, 1600 / Math.max(w, h));
+      var w = img.naturalWidth, h = img.naturalHeight, scale = Math.min(1, UPLOAD_MAX_EDGE / Math.max(w, h));
       var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
       var ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-      var q = 0.85, data;
-      do { data = c.toDataURL('image/jpeg', q); q -= 0.1; } while (data.length * 0.75 > 2.5 * 1024 * 1024 && q > 0.3);
+      var q = 0.8, data;
+      do { data = c.toDataURL('image/jpeg', q); q -= 0.1; } while (data.length * 0.75 > UPLOAD_TARGET_BYTES && q > 0.35);
       return data.split(',')[1];
     });
   }
@@ -307,15 +310,20 @@
       uploading = total; state.busy++; render();
       function next(k) {
         if (k >= files.length) { uploading = 0; state.busy--; status.classList.add('hidden'); if (!items.length) items.push({ url: '', uploaded: false, name: '' }); render(); opts.onChange && opts.onChange(); return; }
-        status.textContent = '上傳中 ' + (k + 1) + ' / ' + total + '…請不要關閉頁面'; status.classList.remove('hidden');
+        var label = total > 1 ? '（' + (k + 1) + ' / ' + total + '）' : '', t0 = Date.now(), phase = '縮小照片';
+        function tick() { status.textContent = phase + '中' + label + '… 已等待 ' + Math.round((Date.now() - t0) / 1000) + ' 秒，請不要關閉頁面'; }
+        tick(); status.classList.remove('hidden');
+        var timer = setInterval(tick, 1000);
         compress(files[k]).then(function (b64) {
-          return api('upload', { kind: opts.kind, mime: 'image/jpeg', data: b64 });
+          phase = '上傳照片';
+          return withTimeout(api('upload', { kind: opts.kind, mime: 'image/jpeg', data: b64 }), UPLOAD_TIMEOUT_MS);
         }).then(function (r) {
           if (r && r.ok) items.push({ url: r.url, uploaded: true, name: files[k].name || '照片 ' + (k + 1) });
           else setMsg((r && r.message) || '上傳失敗，請稍後再試，或改貼雲端連結。');
         }).catch(function (e) {
-          setMsg(e && e.message ? e.message : '上傳失敗，請稍後再試，或改貼雲端連結。');
-        }).then(function () { next(k + 1); });
+          setMsg(e && e.message === 'TIMEOUT' ? '上傳等太久了，網路可能不穩。請再試一次，或改貼雲端連結。'
+            : (e && e.message ? e.message : '上傳失敗，請稍後再試，或改貼雲端連結。'));
+        }).then(function () { clearInterval(timer); next(k + 1); });
       }
       next(0);
     };
