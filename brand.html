@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>品牌上架申請｜台美檢驗</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --text: #1c2430; --muted: #5d6b7e; --line: #d5dce7;
+    --brand: #1f4e8c; --brand-ink: #ffffff; --soft: #eaf1fb;
+    --ok: #1b7a46; --ok-bg: #e1f4e8; --warn: #8a5a00; --warn-bg: #fff4d6;
+    --err: #b3261e; --err-bg: #fde7e7;
+    --pending: #b45309; --pending-bg: #fdf0dc; --doing: #1d5fbf; --doing-bg: #e4eefc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171f; --card: #1b222d; --text: #e8edf4; --muted: #9aa8bb; --line: #33405280;
+      --brand: #5b9cf0; --brand-ink: #0c1118; --soft: #1f2c40;
+      --ok: #6fcf97; --ok-bg: #17331f; --warn: #f1d98c; --warn-bg: #3a3118;
+      --err: #f4a9a9; --err-bg: #3d2020;
+      --pending: #f0b35a; --pending-bg: #3a2e18; --doing: #7db2f5; --doing-bg: #1f3350;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 21px; margin: 4px 0 2px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .field { margin: 16px 0; }
+  label.lb { display: block; font-weight: 600; margin-bottom: 4px; }
+  .req { color: var(--err); margin-left: 2px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+  input[type=text], input[type=url], textarea, select { width: 100%; font: inherit; padding: 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text); min-height: 46px; }
+  textarea { min-height: 130px; resize: vertical; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a.btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .invalid { border-color: var(--err) !important; }
+  .errtxt { color: var(--err); font-size: 14px; margin-top: 4px; }
+  button, a.btn { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); padding: 11px 16px; min-height: 46px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 700; }
+  button.block, a.btn.block { width: 100%; }
+  button:disabled { opacity: .55; cursor: default; }
+  .tabs { display: flex; gap: 8px; margin: 12px 0 0; }
+  .tabs button { flex: 1; }
+  .tabs button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 700; }
+  .row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 8px; }
+  .row input { flex: 1; min-width: 0; }
+  .row button { flex: 0 0 auto; padding: 0 14px; }
+  .chip { flex: 1; display: flex; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); min-width: 0; word-break: break-all; font-size: 15px; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .tools button { min-height: 42px; font-size: 15px; }
+  .counter { text-align: right; color: var(--muted); font-size: 13px; }
+  .counter.over { color: var(--err); font-weight: 700; }
+  .banner { padding: 12px 14px; border-radius: 10px; margin: 12px 0; font-size: 15px; }
+  .banner.err { background: var(--err-bg); color: var(--err); }
+  .banner.ok { background: var(--ok-bg); color: var(--ok); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  .banner ul { margin: 6px 0 0; padding-left: 20px; }
+  .badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .b-pending { background: var(--pending-bg); color: var(--pending); }
+  .b-doing { background: var(--doing-bg); color: var(--doing); }
+  .b-done { background: var(--ok-bg); color: var(--ok); }
+  .item { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .t { font-weight: 600; }
+  a { color: var(--brand); }
+  .center { text-align: center; padding: 48px 8px; color: var(--muted); }
+  .hidden { display: none !important; }
+  .steps { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .sec { border-top: 1px dashed var(--line); margin-top: 22px; padding-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>品牌上架申請</h1>
+  <div class="sub" id="who">台美檢驗・台美安全家平台</div>
+
+  <div id="screen-loading" class="center">載入中…</div>
+
+  <div id="screen-error" class="hidden">
+    <div class="card"><div id="errMsg" class="banner err" role="alert"></div>
+      <button class="block" id="retry">重新載入</button></div>
+  </div>
+
+  <div id="screen-bind" class="hidden">
+    <div class="card">
+      <h2>第一次使用：輸入邀請碼</h2>
+      <p class="hint">邀請碼由台美簽約窗口提供，格式像 K7MP-3QXA。每個品牌可綁定的人數有限，綁定後之後直接進入申請頁，不用再輸入。</p>
+      <div class="field" style="margin-top:8px">
+        <label class="lb" for="code">邀請碼</label>
+        <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
+        <div id="codeErr" class="errtxt hidden" role="alert"></div>
+      </div>
+      <button class="primary block" id="bindBtn">確認</button>
+    </div>
+    <div class="card">
+      <h2>還沒有邀請碼？</h2>
+      <p class="hint">若貴品牌尚未簽約，或想了解如何申請，請留言給客服，我們會轉交業務與您聯絡。</p>
+      <a class="btn block" id="csLink1" href="#">留言給客服，了解申請方式</a>
+    </div>
+  </div>
+
+  <div id="screen-disabled" class="hidden">
+    <div class="card">
+      <div class="banner warn" id="disabledMsg"></div>
+      <a class="btn block" id="csLink2" href="#">留言給客服</a>
+    </div>
+  </div>
+
+  <div id="screen-main" class="hidden">
+    <div class="tabs" role="group" aria-label="功能切換">
+      <button id="tabNew" aria-pressed="true">新增申請</button>
+      <button id="tabHist" aria-pressed="false">我的申請紀錄</button>
+    </div>
+
+    <div id="pane-new">
+      <div id="formErrors" class="banner err hidden" role="alert"></div>
+      <form class="card" id="form" novalidate>
+        <h2>申請內容</h2>
+        <div class="field" id="brandBox"></div>
+        <div class="field">
+          <label class="lb" for="product">產品名稱<span class="req">*</span></label>
+          <input id="product" type="text" maxlength="100" autocomplete="off">
+        </div>
+        <div class="field" id="reportBox"></div>
+        <div class="field">
+          <label class="lb" for="saleUrl">產品販售網址<span class="req">*</span></label>
+          <p class="hint">消費者可以購買此產品的網頁，需以 https:// 開頭。</p>
+          <input id="saleUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://">
+        </div>
+        <div class="field" id="photosBox"></div>
+
+        <div id="profileBox" class="sec hidden">
+          <h2 id="profileTitle" style="margin-top:14px">新品牌首次申請：品牌資料</h2>
+          <p class="hint">每個品牌只需要提供一次，之後申請該品牌不用再填。</p>
+          <div class="field" id="logoBox"></div>
+          <div class="field">
+            <label class="lb" for="intro">品牌介紹（300 字內）<span class="req">*</span></label>
+            <textarea id="intro"></textarea>
+            <div class="counter" id="introCount">0 / 300</div>
+          </div>
+          <div class="field">
+            <label class="lb">品牌連結<span class="req">*</span></label>
+            <p class="hint">至少填寫一項。</p>
+            <input id="site" type="url" inputmode="url" placeholder="官網 https://" style="margin-bottom:8px" autocomplete="off">
+            <input id="fb" type="url" inputmode="url" placeholder="Facebook https://" style="margin-bottom:8px" autocomplete="off">
+            <input id="ig" type="url" inputmode="url" placeholder="Instagram https://" style="margin-bottom:8px" autocomplete="off">
+            <input id="yt" type="url" inputmode="url" placeholder="YouTube https://" autocomplete="off">
+          </div>
+        </div>
+
+        <button type="submit" class="primary block" id="submitBtn" style="margin-top:12px">送出申請</button>
+        <p class="steps">送出後，台美行銷會處理上架；完成時會用 LINE 通知您。</p>
+      </form>
+    </div>
+
+    <div id="pane-hist" class="hidden"><div class="card" id="histBox"></div></div>
+  </div>
+
+  <div id="screen-done" class="hidden">
+    <div class="card">
+      <div class="banner ok" role="status"><strong>已收到您的申請</strong><br>申請編號：<span id="doneId"></span></div>
+      <p class="hint">台美行銷會處理上架，完成時會用 LINE 通知您。您也可以到「我的申請紀錄」查看進度。</p>
+      <button class="primary block" id="againBtn" style="margin-bottom:8px">再申請一個產品</button>
+      <button class="block" id="toHist">查看申請紀錄</button>
+      <button class="block hidden" id="closeBtn" style="margin-top:8px">關閉視窗</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+(function () {
+  // ===== 需要你填的兩個設定 =====
+  var CONFIG = {
+    LIFF_ID: '2011305107-C7NJ7XOV',               // LINE Developers 新增品牌用 LIFF 後取得，例如 2011626744-xxxxxxxx
+    API_URL: 'https://script.google.com/macros/s/AKfycbwOM7qBL23FaqbtT-kdtNR1m9YEtb4jkd7umdChVWipK5hHOShWAguyy5VfppW89y6X/exec',         // 「品牌上架管理」專案部署的網頁應用程式網址（/exec 結尾）
+    OA_ID: '@superlab'                           // 官方帳號 ID，用於「留言給客服」
+  };
+  var CLOUD_HOSTS = ['drive.google.com', 'docs.google.com', 'photos.google.com', 'photos.app.goo.gl', 'dropbox.com',
+    'dl.dropboxusercontent.com', 'onedrive.live.com', '1drv.ms', 'sharepoint.com', 'box.com', 'imgur.com', 'icloud.com'];
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function show(id) {
+    ['screen-loading', 'screen-error', 'screen-bind', 'screen-disabled', 'screen-main', 'screen-done'].forEach(function (s) {
+      $(s).classList.toggle('hidden', s !== id);
+    });
+    window.scrollTo(0, 0);
+  }
+  function fail(msg) { $('errMsg').textContent = msg; show('screen-error'); }
+
+  var state = { company: '', brands: [], busy: 0 };
+  var brandF;
+
+  // ---------- 呼叫後端 ----------
+  function api(action, payload) {
+    var body = JSON.stringify(Object.assign({ action: action, accessToken: liff.getAccessToken() }, payload || {}));
+    return fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
+      .then(function (r) { return r.json(); });
+  }
+  function csUrl(text) { return 'https://line.me/R/oaMessage/' + CONFIG.OA_ID + '/?' + encodeURIComponent(text); }
+
+  // ---------- 連結檢查（與後端規則一致，後端仍會再檢查一次） ----------
+  function cloudUrlOk(u) {
+    u = String(u || '').trim();
+    var m = u.match(/^https:\/\/([^\/?#]+)(?:[\/?#]|$)/i);
+    if (!m || /\s/.test(u) || u.length > 600) return false;
+    var a = m[1].toLowerCase();
+    if (/[@:\\]/.test(a)) return false;
+    return CLOUD_HOSTS.some(function (d) { return a === d || a.slice(-(d.length + 1)) === '.' + d; });
+  }
+  function httpsUrlOk(u) { return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(String(u || '').trim()); }
+
+  // ---------- 圖片縮小 ----------
+  function loadImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('這張照片無法讀取，請換一張，或改貼雲端連結。')); };
+      img.src = url;
+    });
+  }
+  function compress(file) {
+    return loadImage(file).then(function (img) {
+      var w = img.naturalWidth, h = img.naturalHeight, scale = Math.min(1, 1600 / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
+      var ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      var q = 0.85, data;
+      do { data = c.toDataURL('image/jpeg', q); q -= 0.1; } while (data.length * 0.75 > 2.5 * 1024 * 1024 && q > 0.3);
+      return data.split(',')[1];
+    });
+  }
+
+  // ---------- 照片／LOGO 欄位（貼連結優先，也可直接上傳） ----------
+  function mediaField(opts) {
+    var root = opts.root, max = opts.max, items = [{ url: '', uploaded: false, name: '' }];
+    var uploading = 0;
+    var msg = el('div', 'errtxt hidden'); msg.setAttribute('role', 'alert');
+    var list = el('div'), tools = el('div', 'tools'), status = el('div', 'hint hidden');
+    var file = el('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = max > 1; file.className = 'hidden';
+    file.setAttribute('aria-label', '選擇要上傳的圖片');
+
+    var lb = el('label', 'lb', opts.label); var star = el('span', 'req', '*'); lb.appendChild(star);
+    root.appendChild(lb); root.appendChild(el('p', 'hint', opts.hint)); root.appendChild(list); root.appendChild(tools);
+    root.appendChild(status); root.appendChild(msg); root.appendChild(file);
+
+    function setMsg(t) { msg.textContent = t || ''; msg.classList.toggle('hidden', !t); }
+    function render() {
+      list.textContent = '';
+      items.forEach(function (it, i) {
+        var row = el('div', 'row');
+        if (it.uploaded) {
+          row.appendChild(el('div', 'chip', '已上傳：' + it.name));
+        } else {
+          var inp = el('input'); inp.type = 'url'; inp.inputMode = 'url'; inp.autocomplete = 'off'; inp.value = it.url;
+          inp.placeholder = 'https://（雲端共用連結）'; inp.setAttribute('aria-label', opts.label + ' 第 ' + (i + 1) + ' 個連結');
+          inp.oninput = function () { it.url = inp.value; inp.classList.remove('invalid'); setMsg(''); opts.onChange && opts.onChange(); };
+          inp.onblur = function () {
+            if (inp.value.trim() && !cloudUrlOk(inp.value)) { inp.classList.add('invalid'); setMsg('請貼上 Google 雲端、Dropbox、OneDrive 等的共用連結（https:// 開頭），或改用「直接上傳」。'); }
+          };
+          row.appendChild(inp);
+        }
+        if (items.length > 1 || it.uploaded || it.url) {
+          var rm = el('button', '', '移除'); rm.type = 'button'; rm.setAttribute('aria-label', '移除第 ' + (i + 1) + ' 個');
+          rm.onclick = function () { items.splice(i, 1); if (!items.length) items.push({ url: '', uploaded: false, name: '' }); render(); opts.onChange && opts.onChange(); };
+          row.appendChild(rm);
+        }
+        list.appendChild(row);
+      });
+      tools.textContent = '';
+      if (max > 1 && items.length < max) {
+        var add = el('button', '', '＋ 再加一個連結'); add.type = 'button';
+        add.onclick = function () { items.push({ url: '', uploaded: false, name: '' }); render(); }; tools.appendChild(add);
+      }
+      var up = el('button', '', max > 1 ? '沒有雲端連結？直接上傳照片' : '沒有雲端連結？直接上傳'); up.type = 'button'; up.disabled = uploading > 0;
+      up.onclick = function () { file.click(); }; tools.appendChild(up);
+    }
+
+    file.onchange = function () {
+      var files = Array.prototype.slice.call(file.files || []); file.value = '';
+      var free = max - items.filter(function (i) { return i.uploaded || i.url.trim(); }).length;
+      if (!files.length) return;
+      if (free <= 0) { setMsg('最多 ' + max + ' 張，請先移除再上傳。'); return; }
+      if (files.length > free) { files = files.slice(0, free); setMsg('最多 ' + max + ' 張，只會上傳前 ' + free + ' 張。'); } else setMsg('');
+      items = items.filter(function (i) { return i.uploaded || i.url.trim(); });
+      var done = 0, total = files.length;
+      uploading = total; state.busy++; render();
+      function next(k) {
+        if (k >= files.length) { uploading = 0; state.busy--; status.classList.add('hidden'); if (!items.length) items.push({ url: '', uploaded: false, name: '' }); render(); opts.onChange && opts.onChange(); return; }
+        status.textContent = '上傳中 ' + (k + 1) + ' / ' + total + '…請不要關閉頁面'; status.classList.remove('hidden');
+        compress(files[k]).then(function (b64) {
+          return api('upload', { kind: opts.kind, mime: 'image/jpeg', data: b64 });
+        }).then(function (r) {
+          if (r && r.ok) items.push({ url: r.url, uploaded: true, name: files[k].name || '照片 ' + (k + 1) });
+          else setMsg((r && r.message) || '上傳失敗，請稍後再試，或改貼雲端連結。');
+        }).catch(function (e) {
+          setMsg(e && e.message ? e.message : '上傳失敗，請稍後再試，或改貼雲端連結。');
+        }).then(function () { next(k + 1); });
+      }
+      next(0);
+    };
+
+    render();
+    return {
+      values: function () { return items.map(function (i) { return i.url.trim(); }).filter(Boolean); },
+      set: function (arr) {
+        items = (arr && arr.length ? arr : ['']).map(function (u) { return { url: u, uploaded: false, name: '' }; }); render();
+      },
+      error: function (t) { setMsg(t); },
+      busy: function () { return uploading > 0; },
+      focus: function () { var i = root.querySelector('input,button'); if (i) i.focus(); }
+    };
+  }
+
+  // ---------- 品牌欄位（公司底下可有多個品牌：選既有的，或新增） ----------
+  function brandKey(s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\-_.·・]/g, ''); }
+  function brandField(opts) {
+    var root = opts.root, brands = opts.brands, NEW = '__new__';
+    var lb = el('label', 'lb', brands.length ? '品牌' : '品牌名稱'); lb.appendChild(el('span', 'req', '*'));
+    root.appendChild(lb);
+    root.appendChild(el('p', 'hint', brands.length ? '請選擇這次要申請的品牌；如果是新的品牌，請選「＋ 新增品牌」並填寫名稱。' : '請填寫品牌名稱。第一次申請的品牌需要另外提供品牌資料。'));
+    var sel = null, inp = el('input');
+    inp.type = 'text'; inp.id = 'brandNew'; inp.maxLength = 50; inp.autocomplete = 'off'; inp.placeholder = '品牌名稱'; inp.setAttribute('aria-label', '品牌名稱');
+    if (brands.length) {
+      sel = el('select'); sel.id = 'brandSel'; sel.setAttribute('aria-label', '選擇品牌');
+      var o0 = el('option', '', '請選擇品牌'); o0.value = ''; sel.appendChild(o0);
+      brands.forEach(function (b) { var o = el('option', '', b.name); o.value = b.name; sel.appendChild(o); });
+      var on = el('option', '', '＋ 新增品牌'); on.value = NEW; sel.appendChild(on);
+      if (brands.length === 1) sel.value = brands[0].name;
+      root.appendChild(sel); inp.style.marginTop = '8px';
+    }
+    root.appendChild(inp);
+    function sync() { inp.classList.toggle('hidden', !!sel && sel.value !== NEW); }
+    function changed() { sync(); opts.onChange && opts.onChange(); }
+    if (sel) sel.onchange = function () { sel.classList.remove('invalid'); changed(); };
+    inp.oninput = function () { inp.classList.remove('invalid'); changed(); };
+    sync();
+    return {
+      name: function () { return sel && sel.value !== NEW ? sel.value : (!sel || sel.value === NEW ? inp.value.trim() : ''); },
+      isNew: function () { return !!sel && sel.value === NEW; },
+      get: function () { return { sel: sel ? sel.value : '', text: inp.value }; },
+      set: function (d) { if (!d) return; if (sel && d.sel && Array.prototype.some.call(sel.options, function (o) { return o.value === d.sel; })) sel.value = d.sel; if (d.text) inp.value = d.text; sync(); },
+      flag: function () { (sel && sel.value !== NEW ? sel : inp).classList.add('invalid'); }
+    };
+  }
+  function currentNeedProfile() {
+    var n = brandF ? brandF.name() : ''; if (!n) return !!brandF && brandF.isNew();
+    var k = brandKey(n), ex = state.brands.filter(function (b) { return brandKey(b.name) === k; })[0];
+    return ex ? ex.needProfile : true;
+  }
+  function refreshProfile() {
+    var need = currentNeedProfile(), n = brandF ? brandF.name() : '';
+    $('profileBox').classList.toggle('hidden', !need);
+    $('profileTitle').textContent = need && n ? '「' + n + '」第一次申請：品牌資料' : '新品牌首次申請：品牌資料';
+  }
+
+  // ---------- 報告編號欄位（一個產品可以有多個） ----------
+  function listField(opts) {
+    var root = opts.root, max = opts.max, vals = [''];
+    var list = el('div'), tools = el('div', 'tools'), msg = el('div', 'errtxt hidden'); msg.setAttribute('role', 'alert');
+    var lb = el('label', 'lb', opts.label); lb.appendChild(el('span', 'req', '*'));
+    root.appendChild(lb); root.appendChild(el('p', 'hint', opts.hint)); root.appendChild(list); root.appendChild(tools); root.appendChild(msg);
+    function changed() { opts.onChange && opts.onChange(); }
+    function render(focusIdx) {
+      list.textContent = '';
+      vals.forEach(function (v, i) {
+        var row = el('div', 'row'), inp = el('input');
+        inp.type = 'text'; inp.maxLength = 50; inp.autocomplete = 'off'; inp.value = v; inp.placeholder = opts.placeholder;
+        inp.setAttribute('aria-label', opts.label + ' 第 ' + (i + 1) + ' 個');
+        inp.oninput = function () { vals[i] = inp.value; inp.classList.remove('invalid'); msg.classList.add('hidden'); changed(); };
+        // 一次貼上多個（逗號、頓號、換行分隔）時，自動拆成多格
+        inp.onchange = function () {
+          var parts = inp.value.split(/[,，、;；\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+          if (parts.length > 1) {
+            var room = max - (vals.length - 1);
+            var use = parts.slice(0, Math.max(room, 1));
+            if (parts.length > use.length) { msg.textContent = '最多 ' + max + ' 個，多出的已略過。'; msg.classList.remove('hidden'); }
+            vals.splice.apply(vals, [i, 1].concat(use)); render(); changed();
+          }
+        };
+        // 按 Enter 直接新增下一格，不會誤送出表單
+        inp.onkeydown = function (e) {
+          if (e.key !== 'Enter') return; e.preventDefault();
+          if (inp.value.trim() && vals.length < max) { vals.splice(i + 1, 0, ''); render(i + 1); }
+        };
+        row.appendChild(inp);
+        if (vals.length > 1) {
+          var rm = el('button', '', '移除'); rm.type = 'button'; rm.setAttribute('aria-label', '移除第 ' + (i + 1) + ' 個');
+          rm.onclick = function () { vals.splice(i, 1); render(); changed(); }; row.appendChild(rm);
+        }
+        list.appendChild(row);
+      });
+      tools.textContent = '';
+      if (vals.length < max) {
+        var add = el('button', '', '＋ 再加一個報告編號'); add.type = 'button';
+        add.onclick = function () { vals.push(''); render(vals.length - 1); }; tools.appendChild(add);
+      }
+      if (focusIdx !== undefined) { var ins = list.querySelectorAll('input'); if (ins[focusIdx]) ins[focusIdx].focus(); }
+    }
+    render();
+    return {
+      values: function () {
+        var out = []; vals.forEach(function (v) { v = String(v).trim(); if (v && out.indexOf(v) < 0) out.push(v); }); return out;
+      },
+      set: function (arr) { vals = (arr && arr.length ? arr : ['']).slice(0, max); render(); },
+      flag: function () { Array.prototype.forEach.call(list.querySelectorAll('input'), function (i) { if (!i.value.trim()) i.classList.add('invalid'); }); },
+      tooMany: function () { return vals.length > max; }
+    };
+  }
+
+  var REPORT_MAX = 20;
+  var photos, logo, reports;
+
+  // ---------- 表單 ----------
+  var TEXT_IDS = ['product', 'saleUrl', 'intro', 'site', 'fb', 'ig', 'yt'];
+  function draftKey() { return 'brandDraft:' + state.company; }
+  function saveDraft() {
+    try {
+      var d = {}; TEXT_IDS.forEach(function (k) { d[k] = $(k).value; });
+      d.brand = brandF.get(); d.reportNos = reports.values(); d.photos = photos.values(); d.logo = logo.values();
+      localStorage.setItem(draftKey(), JSON.stringify(d));
+    } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      var d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (!d) return;
+      TEXT_IDS.forEach(function (k) { if (d[k]) $(k).value = d[k]; });
+      if (d.brand) brandF.set(d.brand);
+      if (d.reportNos && d.reportNos.length) reports.set(d.reportNos);
+      if (d.photos && d.photos.length) photos.set(d.photos.slice(0, 1));
+      if (d.logo && d.logo.length) logo.set(d.logo);
+      updateCount(); refreshProfile();
+    } catch (e) {}
+  }
+  function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) {} }
+  function charCount(s) { return Array.from(String(s || '')).length; }
+  function updateCount() {
+    var n = charCount($('intro').value), c = $('introCount');
+    c.textContent = n + ' / 300'; c.classList.toggle('over', n > 300);
+  }
+
+  function buildForm() {
+    $('brandBox').textContent = ''; $('reportBox').textContent = ''; $('photosBox').textContent = ''; $('logoBox').textContent = '';
+    brandF = brandField({ root: $('brandBox'), brands: state.brands, onChange: function () { refreshProfile(); saveDraft(); } });
+    reports = listField({ root: $('reportBox'), max: REPORT_MAX, label: '報告編號',
+      hint: '一個產品如果有多份報告，請每一份各填一個編號；也可以一次貼上多個（用逗號或換行分開）。',
+      placeholder: '例如 TW-26-0412', onChange: saveDraft });
+    photos = mediaField({ root: $('photosBox'), max: 1, kind: 'photo', label: '產品照片（1 張）',
+      hint: '一個產品請提供 1 張照片。請貼上 Google 雲端或 Dropbox 的共用連結（權限需設為「知道連結的任何人」）；沒有的話可直接從手機上傳。', onChange: saveDraft });
+    logo = mediaField({ root: $('logoBox'), max: 1, kind: 'logo', label: '品牌 LOGO',
+      hint: '請貼上雲端共用連結，或直接上傳圖片檔。', onChange: saveDraft });
+    TEXT_IDS.forEach(function (k) { $(k).value = ''; $(k).classList.remove('invalid'); }); // 不用 form.reset()，以免把剛建好的下拉選單清掉
+    updateCount(); loadDraft(); refreshProfile();
+  }
+
+  function collectErrors() {
+    var errs = [];
+    function bad(id, text) { var e = $(id); if (e) e.classList.add('invalid'); errs.push({ id: id, text: text }); }
+    TEXT_IDS.forEach(function (k) { $(k).classList.remove('invalid'); });
+    if (!brandF.name()) { brandF.flag(); errs.push({ id: 'brandBox', text: '請選擇或填寫品牌' }); }
+    if (!$('product').value.trim()) bad('product', '請填寫產品名稱');
+    if (!reports.values().length) { reports.flag(); errs.push({ id: 'reportBox', text: '請至少填寫 1 個報告編號' }); }
+    if (!httpsUrlOk($('saleUrl').value)) bad('saleUrl', '請填寫正確的產品販售網址（https:// 開頭）');
+    var pv = photos.values();
+    if (!pv.length) errs.push({ id: 'photosBox', text: '請提供 1 張產品照片' });
+    else if (!cloudUrlOk(pv[0])) errs.push({ id: 'photosBox', text: '產品照片的連結格式不正確（需為雲端共用連結，https:// 開頭）' });
+    if (currentNeedProfile()) {
+      var lv = logo.values();
+      if (!lv.length) errs.push({ id: 'logoBox', text: '請提供品牌 LOGO' });
+      else if (!lv.every(cloudUrlOk)) errs.push({ id: 'logoBox', text: '品牌 LOGO 的連結格式不正確（需為雲端共用連結，https:// 開頭）' });
+      var n = charCount($('intro').value.trim());
+      if (!n) bad('intro', '請填寫品牌介紹'); else if (n > 300) bad('intro', '品牌介紹請在 300 字內（目前 ' + n + ' 字）');
+      var any = false, linkBad = false;
+      ['site', 'fb', 'ig', 'yt'].forEach(function (k) {
+        var v = $(k).value.trim(); if (!v) return; any = true;
+        if (!httpsUrlOk(v)) { linkBad = true; $(k).classList.add('invalid'); }
+      });
+      if (!any) bad('site', '品牌連結請至少填寫一項'); else if (linkBad) errs.push({ id: 'site', text: '品牌連結格式不正確（https:// 開頭）' });
+    }
+    return errs;
+  }
+
+  function showFormErrors(errs) {
+    var box = $('formErrors'); box.textContent = '';
+    if (!errs.length) { box.classList.add('hidden'); return; }
+    box.appendChild(el('strong', '', '還有 ' + errs.length + ' 項需要修正：'));
+    var ul = el('ul'); errs.forEach(function (e) { ul.appendChild(el('li', '', e.text)); }); box.appendChild(ul);
+    box.classList.remove('hidden');
+    var first = $(errs[0].id); if (first) { first.scrollIntoView({ block: 'center' }); if (first.focus && first.tagName !== 'DIV') first.focus(); }
+  }
+
+  function submit(ev) {
+    ev.preventDefault();
+    if (state.busy > 0) { showFormErrors([{ id: 'photosBox', text: '照片還在上傳中，請等上傳完成再送出' }]); return; }
+    var errs = collectErrors(); showFormErrors(errs); if (errs.length) return;
+    var btn = $('submitBtn'); btn.disabled = true; btn.textContent = '送出中…';
+    var form = { brand: brandF.name(), product: $('product').value, reportNos: reports.values(), saleUrl: $('saleUrl').value.trim(), photo: photos.values()[0] };
+    if (currentNeedProfile()) {
+      form.logo = logo.values()[0]; form.intro = $('intro').value;
+      ['site', 'fb', 'ig', 'yt'].forEach(function (k) { form[k] = $(k).value.trim(); });
+    }
+    api('submit', { form: form }).then(function (r) {
+      btn.disabled = false; btn.textContent = '送出申請';
+      if (!r || !r.ok) { showFormErrors([{ id: 'submitBtn', text: (r && r.message) || '送出失敗，請稍後再試。' }]); return; }
+      clearDraft(); $('doneId').textContent = r.id; show('screen-done');
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = '送出申請';
+      showFormErrors([{ id: 'submitBtn', text: '網路連線不穩，請確認後再按一次「送出申請」。' }]);
+    });
+  }
+
+  // ---------- 歷史 ----------
+  function badgeClass(s) { return s === '已上架' ? 'b-done' : s === '處理中' ? 'b-doing' : 'b-pending'; }
+  function loadHistory() {
+    var box = $('histBox'); box.textContent = ''; box.appendChild(el('div', 'center', '載入中…'));
+    api('history').then(function (r) {
+      box.textContent = '';
+      if (!r || !r.ok) { box.appendChild(el('div', 'banner err', (r && r.message) || '無法載入紀錄。')); return; }
+      if (!r.items.length) { box.appendChild(el('div', 'center', '還沒有申請紀錄。')); return; }
+      box.appendChild(el('h2', '', r.companyName + ' 的申請紀錄'));
+      r.items.forEach(function (it) {
+        var row = el('div', 'item'), left = el('div');
+        left.appendChild(el('div', 't', it.product));
+        left.appendChild(el('div', 'sub', (it.brand ? it.brand + '　' : '') + (it.reportNo ? '報告編號 ' + it.reportNo + '　' : '') + it.time));
+        if (it.listing && /^https?:\/\//i.test(it.listing)) {
+          var a = el('a', '', '查看上架頁面'); a.href = it.listing; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          var w = el('div'); w.appendChild(a); left.appendChild(w);
+        }
+        row.appendChild(left); row.appendChild(el('span', 'badge ' + badgeClass(it.status), it.status)); box.appendChild(row);
+      });
+    }).catch(function () { box.textContent = ''; box.appendChild(el('div', 'banner err', '網路連線不穩，請稍後再試。')); });
+  }
+
+  function tab(which) {
+    $('tabNew').setAttribute('aria-pressed', String(which === 'new')); $('tabHist').setAttribute('aria-pressed', String(which === 'hist'));
+    $('pane-new').classList.toggle('hidden', which !== 'new'); $('pane-hist').classList.toggle('hidden', which !== 'hist');
+    if (which === 'hist') loadHistory();
+  }
+
+  // ---------- 進入流程 ----------
+  function enterMain(company, brands) {
+    state.company = company; state.brands = brands || [];
+    $('who').textContent = company + '　品牌上架申請';
+    buildForm(); show('screen-main'); tab('new');
+  }
+
+  function route(r) {
+    if (!r || !r.ok) { fail((r && r.message) || '無法載入，請稍後再試。'); return; }
+    if (r.bound) { enterMain(r.companyName, r.brands); return; }
+    if (r.disabled) { $('disabledMsg').textContent = r.message || '此品牌的服務目前未啟用，請聯絡台美客服。'; show('screen-disabled'); return; }
+    show('screen-bind'); $('code').focus();
+  }
+
+  function bind() {
+    var code = $('code').value.trim(), err = $('codeErr');
+    if (!code) { err.textContent = '請輸入邀請碼'; err.classList.remove('hidden'); return; }
+    err.classList.add('hidden'); $('bindBtn').disabled = true; $('bindBtn').textContent = '確認中…';
+    api('bind', { code: code }).then(function (r) {
+      $('bindBtn').disabled = false; $('bindBtn').textContent = '確認';
+      if (!r || !r.ok) { err.textContent = (r && r.message) || '無法綁定，請稍後再試。'; err.classList.remove('hidden'); return; }
+      return api('status').then(route);
+    }).catch(function () {
+      $('bindBtn').disabled = false; $('bindBtn').textContent = '確認';
+      err.textContent = '網路連線不穩，請稍後再試。'; err.classList.remove('hidden');
+    });
+  }
+
+  function start() {
+    show('screen-loading');
+    if (/^YOUR_/.test(CONFIG.LIFF_ID) || /^YOUR_/.test(CONFIG.API_URL)) { fail('尚未完成設定（LIFF_ID 或 API_URL）。'); return; }
+    liff.init({ liffId: CONFIG.LIFF_ID }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      if (liff.isInClient && liff.isInClient()) $('closeBtn').classList.remove('hidden');
+      return api('status').then(route);
+    }).catch(function (e) { fail('無法啟動頁面：' + (e && e.message ? e.message : e)); });
+  }
+
+  // ---------- 事件 ----------
+  $('retry').onclick = start;
+  $('bindBtn').onclick = bind;
+  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') bind(); });
+  $('tabNew').onclick = function () { tab('new'); };
+  $('tabHist').onclick = function () { tab('hist'); };
+  $('form').addEventListener('submit', submit);
+  $('intro').addEventListener('input', updateCount);
+  TEXT_IDS.forEach(function (k) { $(k).addEventListener('input', function () { this.classList.remove('invalid'); saveDraft(); }); });
+  $('againBtn').onclick = function () { api('status').then(route); };
+  $('toHist').onclick = function () { show('screen-main'); tab('hist'); };
+  $('closeBtn').onclick = function () { try { liff.closeWindow(); } catch (e) {} };
+  var cs = csUrl('我想了解品牌上架服務與簽約方式');
+  $('csLink1').href = cs; $('csLink2').href = cs;
+
+  start();
+})();
+</script>
+</body>
+</html>
