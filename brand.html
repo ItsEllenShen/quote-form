@@ -181,7 +181,7 @@
   var CONFIG = {
     LIFF_ID: '2011305107-007V84zD',               // LINE Developers 新增品牌用 LIFF 後取得，例如 2011626744-xxxxxxxx
     API_URL: 'https://script.google.com/macros/s/AKfycbwOM7qBL23FaqbtT-kdtNR1m9YEtb4jkd7umdChVWipK5hHOShWAguyy5VfppW89y6X/exec',         // 「品牌上架管理」專案部署的網頁應用程式網址（/exec 結尾）
-    OA_ID: '@012kfjkx'                           // 官方帳號 ID，用於「留言給客服」
+    OA_ID: '@superlab'                           // 官方帳號 ID，用於「留言給客服」
   };
   var CLOUD_HOSTS = ['drive.google.com', 'docs.google.com', 'photos.google.com', 'photos.app.goo.gl', 'dropbox.com',
     'dl.dropboxusercontent.com', 'onedrive.live.com', '1drv.ms', 'sharepoint.com', 'box.com', 'imgur.com', 'icloud.com'];
@@ -213,7 +213,7 @@
   function api(action, payload) {
     // 先顯示畫面時 LIFF 可能還在初始化，所有呼叫都先等它完成
     return (initP || Promise.resolve()).then(function () {
-      var body = JSON.stringify(Object.assign({ action: action, accessToken: liff.getAccessToken() }, payload || {}));
+      var body = JSON.stringify(Object.assign({ action: action, accessToken: liff.getAccessToken(), sentAt: Date.now() }, payload || {}));
       return fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
         .then(function (r) { return r.json(); });
     });
