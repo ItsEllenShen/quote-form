@@ -99,19 +99,21 @@
     </div>
     <div class="card">
       <h2>還沒有邀請碼？</h2>
-      <p class="hint">若貴品牌尚未簽約，或想了解如何申請，請點擊下方按鈕或留言給客服了解更多。</p>
-      <a class="btn block" id="csLink1" href="#">了解台美VIP專屬服務</a>
+      <p class="hint">若貴品牌尚未簽約，或想了解如何申請，請點擊下方按鈕或留言給客服詢問更多。</p>
+      <a class="btn block" id="csLink1" href="#">了解申請方式</a>
     </div>
   </div>
 
   <div id="screen-disabled" class="hidden">
     <div class="card">
       <div class="banner warn" id="disabledMsg"></div>
-      <a class="btn block" id="csLink2" href="#">了解台美VIP專屬服務</a>
+      <a class="btn block" id="csLink2" href="#">留言給客服</a>
     </div>
   </div>
 
   <div id="screen-main" class="hidden">
+    <div id="syncBar" class="banner warn hidden" role="status"><span id="syncMsg"></span>
+      <button type="button" id="syncRetry" class="hidden" style="margin-left:8px;min-height:36px;padding:4px 12px">重試</button></div>
     <div class="tabs" role="group" aria-label="功能切換">
       <button id="tabNew" aria-pressed="true">新增申請</button>
       <button id="tabHist" aria-pressed="false">我的申請紀錄</button>
@@ -179,7 +181,7 @@
   var CONFIG = {
     LIFF_ID: '2011305107-007V84zD',               // LINE Developers 新增品牌用 LIFF 後取得，例如 2011626744-xxxxxxxx
     API_URL: 'https://script.google.com/macros/s/AKfycbwOM7qBL23FaqbtT-kdtNR1m9YEtb4jkd7umdChVWipK5hHOShWAguyy5VfppW89y6X/exec',         // 「品牌上架管理」專案部署的網頁應用程式網址（/exec 結尾）
-    OA_ID: '@superlab'                           // 官方帳號 ID，用於「留言給客服」
+    OA_ID: '@012kfjkx'                           // 官方帳號 ID，用於「留言給客服」
   };
   var CLOUD_HOSTS = ['drive.google.com', 'docs.google.com', 'photos.google.com', 'photos.app.goo.gl', 'dropbox.com',
     'dl.dropboxusercontent.com', 'onedrive.live.com', '1drv.ms', 'sharepoint.com', 'box.com', 'imgur.com', 'icloud.com'];
@@ -193,7 +195,8 @@
     window.scrollTo(0, 0);
   }
   function fail(msg) { $('errMsg').textContent = msg; show('screen-error'); }
-    // 啟動階段的逾時保護：超過時間就以 Error('TIMEOUT') 結束（晚到的回應會被忽略）
+
+  // 啟動階段的逾時保護：超過時間就以 Error('TIMEOUT') 結束（晚到的回應會被忽略）
   var START_TIMEOUT_MS = 20000;
   function withTimeout(p, ms) {
     return new Promise(function (resolve, reject) {
@@ -206,10 +209,14 @@
   var brandF;
 
   // ---------- 呼叫後端 ----------
+  var initP = null; // LIFF 初始化（只做一次；失敗或逾時才會重做）
   function api(action, payload) {
-    var body = JSON.stringify(Object.assign({ action: action, accessToken: liff.getAccessToken() }, payload || {}));
-    return fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
-      .then(function (r) { return r.json(); });
+    // 先顯示畫面時 LIFF 可能還在初始化，所有呼叫都先等它完成
+    return (initP || Promise.resolve()).then(function () {
+      var body = JSON.stringify(Object.assign({ action: action, accessToken: liff.getAccessToken() }, payload || {}));
+      return fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
+        .then(function (r) { return r.json(); });
+    });
   }
   function csUrl(text) { return 'https://line.me/R/oaMessage/' + CONFIG.OA_ID + '/?' + encodeURIComponent(text); }
 
@@ -557,9 +564,52 @@
     buildForm(); show('screen-main'); tab('new');
   }
 
+  // ---------- 上次的公司與品牌清單（只用來「先顯示畫面」，真正的資料仍以後端確認為準） ----------
+  var SNAP_KEY = 'brandSnap:v1', SNAP_MAX_AGE = 30 * 24 * 3600 * 1000;
+  var provisional = false; // 目前顯示的是上次記住的畫面，還在等後端確認
+  function loadSnap() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+      if (!s || !s.company || !Array.isArray(s.brands) || !(Date.now() - s.ts < SNAP_MAX_AGE)) return null;
+      return { company: String(s.company), brands: s.brands.map(function (b) { return { name: String(b.name), needProfile: !!b.needProfile }; }) };
+    } catch (e) { return null; }
+  }
+  function saveSnap(company, brands) { try { localStorage.setItem(SNAP_KEY, JSON.stringify({ company: company, brands: brands || [], ts: Date.now() })); } catch (e) {} }
+  function clearSnap() { try { localStorage.removeItem(SNAP_KEY); } catch (e) {} }
+
+  function setSync(msg, withRetry) {
+    var bar = $('syncBar');
+    if (!msg) { bar.classList.add('hidden'); return; }
+    $('syncMsg').textContent = msg; $('syncRetry').classList.toggle('hidden', !withRetry); bar.classList.remove('hidden');
+  }
+
+  // 後端確認後，品牌清單若有變動就更新下拉選單，並保留使用者已經填到一半的內容
+  function refreshBrands(brands) {
+    brands = brands || [];
+    var same = JSON.stringify(brands) === JSON.stringify(state.brands);
+    state.brands = brands;
+    if (same) return;
+    var saved = brandF ? brandF.get() : null;
+    $('brandBox').textContent = '';
+    brandF = brandField({ root: $('brandBox'), brands: state.brands, onChange: function () { refreshProfile(); saveDraft(); } });
+    if (saved) brandF.set(saved);
+    refreshProfile();
+  }
+
   function route(r) {
-    if (!r || !r.ok) { fail((r && r.message) || '無法載入，請稍後再試。'); return; }
-    if (r.bound) { enterMain(r.companyName, r.brands); return; }
+    if (!r || !r.ok) {
+      var m = (r && r.message) || '無法載入，請稍後再試。';
+      if (provisional) setSync(m, true); else fail(m);
+      return;
+    }
+    provisional = false; setSync('');
+    if (r.bound) {
+      saveSnap(r.companyName, r.brands);
+      var mainShown = !$('screen-main').classList.contains('hidden');
+      if (mainShown && state.company === r.companyName) refreshBrands(r.brands); else enterMain(r.companyName, r.brands);
+      return;
+    }
+    clearSnap();
     if (r.disabled) { $('disabledMsg').textContent = r.message || '此品牌的服務目前未啟用，請聯絡台美客服。'; show('screen-disabled'); return; }
     show('screen-bind'); $('code').focus();
   }
@@ -579,19 +629,26 @@
   }
 
   function start() {
-    show('screen-loading');
-    if (/^YOUR_/.test(CONFIG.LIFF_ID) || /^YOUR_/.test(CONFIG.API_URL)) { fail('尚未完成設定（LIFF_ID 或 API_URL）。'); return; }
-    withTimeout(liff.init({ liffId: CONFIG.LIFF_ID }), START_TIMEOUT_MS).then(function () {
+    if (/^YOUR_/.test(CONFIG.LIFF_ID) || /^YOUR_/.test(CONFIG.API_URL)) { show('screen-loading'); fail('尚未完成設定（LIFF_ID 或 API_URL）。'); return; }
+    // 以前登入過：先用上次記住的公司與品牌清單立刻顯示表單，同時在背景向後端確認
+    var snap = (!provisional && !state.company) ? loadSnap() : null;
+    if (snap) { provisional = true; enterMain(snap.company, snap.brands); }
+    if (provisional) setSync('正在確認帳號…', false); else show('screen-loading');
+    // 啟動階段（LIFF 初始化＋查詢綁定狀態）各自最多等 20 秒，超過就提示重試，不會一直停在「載入中…」
+    if (!initP) initP = withTimeout(liff.init({ liffId: CONFIG.LIFF_ID }), START_TIMEOUT_MS).catch(function (e) { initP = null; throw e; });
+    initP.then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
       if (liff.isInClient && liff.isInClient()) $('closeBtn').classList.remove('hidden');
       return withTimeout(api('status'), START_TIMEOUT_MS).then(route);
     }).catch(function (e) {
-      if (e && e.message === 'TIMEOUT') { fail('連線較慢，請按重試。'); return; }
-      fail('無法啟動頁面：' + (e && e.message ? e.message : e));
+      var m = e && e.message === 'TIMEOUT' ? '連線較慢，請按重試。' : '無法啟動頁面：' + (e && e.message ? e.message : e);
+      if (provisional) setSync(m, true); else fail(m);
     });
+  }
 
   // ---------- 事件 ----------
   $('retry').onclick = start;
+  $('syncRetry').onclick = start;
   $('bindBtn').onclick = bind;
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') bind(); });
   $('tabNew').onclick = function () { tab('new'); };
@@ -602,7 +659,7 @@
   $('againBtn').onclick = function () { api('status').then(route); };
   $('toHist').onclick = function () { show('screen-main'); tab('hist'); };
   $('closeBtn').onclick = function () { try { liff.closeWindow(); } catch (e) {} };
-  var cs = csUrl('我想了解品牌上架服務與簽約方式');
+  var cs = csUrl('了解台美VIP專屬服務');
   $('csLink1').href = cs; $('csLink2').href = cs;
 
   start();
