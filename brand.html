@@ -83,7 +83,7 @@
 
   <div id="screen-error" class="hidden">
     <div class="card"><div id="errMsg" class="banner err" role="alert"></div>
-      <button class="block" id="retry">重新載入</button></div>
+      <button class="block" id="retry">重試</button></div>
   </div>
 
   <div id="screen-bind" class="hidden">
@@ -193,6 +193,14 @@
     window.scrollTo(0, 0);
   }
   function fail(msg) { $('errMsg').textContent = msg; show('screen-error'); }
+    // 啟動階段的逾時保護：超過時間就以 Error('TIMEOUT') 結束（晚到的回應會被忽略）
+  var START_TIMEOUT_MS = 20000;
+  function withTimeout(p, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('TIMEOUT')); }, ms);
+      Promise.resolve(p).then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
 
   var state = { company: '', brands: [], busy: 0 };
   var brandF;
@@ -573,12 +581,14 @@
   function start() {
     show('screen-loading');
     if (/^YOUR_/.test(CONFIG.LIFF_ID) || /^YOUR_/.test(CONFIG.API_URL)) { fail('尚未完成設定（LIFF_ID 或 API_URL）。'); return; }
-    liff.init({ liffId: CONFIG.LIFF_ID }).then(function () {
+    withTimeout(liff.init({ liffId: CONFIG.LIFF_ID }), START_TIMEOUT_MS).then(function () {
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
       if (liff.isInClient && liff.isInClient()) $('closeBtn').classList.remove('hidden');
-      return api('status').then(route);
-    }).catch(function (e) { fail('無法啟動頁面：' + (e && e.message ? e.message : e)); });
-  }
+      return withTimeout(api('status'), START_TIMEOUT_MS).then(route);
+    }).catch(function (e) {
+      if (e && e.message === 'TIMEOUT') { fail('連線較慢，請按重試。'); return; }
+      fail('無法啟動頁面：' + (e && e.message ? e.message : e));
+    });
 
   // ---------- 事件 ----------
   $('retry').onclick = start;
